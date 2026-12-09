@@ -1,0 +1,22 @@
+name = "sophia-cloud-api"
+main = "worker/src/index.js"
+compatibility_date = "2026-11-28"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sophia-cloud-staging"
+database_id = "REPLACE_WITH_STAGING_D1_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "REPLACE_WITH_PRIVATE_R2_BUCKET"
+
+[[queues.producers]]
+binding = "AI_QUEUE"
+queue = "REPLACE_WITH_AI_QUEUE"
+
+[vars]
+APP_ORIGIN = "https://REPLACE_WITH_FRONTEND_ORIGIN"
+TOKEN_TTL_SECONDS = "28800"
+REQUIRE_SECOND_APPROVER = "false"
