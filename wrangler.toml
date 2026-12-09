@@ -5,7 +5,7 @@ compatibility_date = "2026-11-28"
 [[d1_databases]]
 binding = "DB"
 database_name = "sophia-cloud-staging"
-database_id = "REPLACE_WITH_STAGING_D1_ID"
+database_id = "32af7509-e009-4e5f-b13b-60290f0a7f72"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
