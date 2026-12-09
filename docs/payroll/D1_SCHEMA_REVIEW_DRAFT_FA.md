@@ -50,6 +50,7 @@ CREATE TABLE payroll_contracts (
     CHECK (status IN ('draft','active','expired','terminated')),
   created_at INTEGER NOT NULL,
   UNIQUE (company_id, id),
+  UNIQUE (company_id, id, employee_id),
   UNIQUE (company_id, contract_no),
   FOREIGN KEY (company_id, employee_id)
     REFERENCES payroll_employees(company_id, id),
@@ -78,8 +79,8 @@ CREATE TABLE payroll_salary_versions (
   UNIQUE (company_id, employee_id, version_no),
   FOREIGN KEY (company_id, employee_id)
     REFERENCES payroll_employees(company_id, id),
-  FOREIGN KEY (company_id, contract_id)
-    REFERENCES payroll_contracts(company_id, id),
+  FOREIGN KEY (company_id, contract_id, employee_id)
+    REFERENCES payroll_contracts(company_id, id, employee_id),
   CHECK (effective_to IS NULL OR effective_to >= effective_from),
   CHECK (
     (approval_status = 'approved' AND approved_at IS NOT NULL)
