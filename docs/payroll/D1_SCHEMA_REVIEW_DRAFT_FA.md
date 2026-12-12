@@ -153,7 +153,7 @@ CREATE TABLE payroll_runs (
   finalized_at INTEGER,
   UNIQUE (company_id, id),
   UNIQUE (company_id, period_id, run_no),
-  UNIQUE (company_id, idempotency_key),
+  UNIQUE (company_id, period_id, idempotency_key),
   FOREIGN KEY (company_id, period_id)
     REFERENCES payroll_periods(company_id, id),
   CHECK (
@@ -265,6 +265,10 @@ CREATE INDEX idx_payroll_audit_entity
 5. **قواعد قانونی:** جدول مالیات، بیمه و مزایا باید جداگانه versioned شود و هر نسخه دارای منبع رسمی، تاریخ انتشار و بازه اعتبار باشد. این سند هیچ نرخ قانونی را تعیین نمی‌کند.
 6. **تراکنش D1:** مسیرهای finalize، import commit و accounting draft باید atomic و idempotent باشند؛ در صورت استفاده از batch، ترتیب و rollback واقعی در تست D1 بررسی شود.
 7. **JSON1:** استفاده از `json_valid` باید با قابلیت‌های SQLite runtime در D1 تست شود؛ اگر در محیط هدف در دسترس نبود، validation در Worker و constraint جایگزین انتخاب شود.
+
+## 3-b) دامنه یکتایی کلید Idempotency در run
+
+10. کلید یکتای run باید `(company_id, period_id, idempotency_key)` باشد تا با قرارداد API که کلید را در محدوده شرکت و دوره تفسیر می‌کند هم‌خوان بماند. hash canonical ورودی همچنان باید در لایه سرویس ذخیره و کنترل شود؛ قید یکتا به‌تنهایی تشخیص استفاده مجدد از همان کلید با payload متفاوت را انجام نمی‌دهد. در چنین حالتی API باید `IDEMPOTENCY_CONFLICT` برگرداند و run جدید نسازد.
 
 ## 3-a) الزامات snapshot قوانین در run
 
