@@ -29,8 +29,8 @@ CREATE TABLE payroll_employees (
   termination_date TEXT,
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active','suspended','terminated')),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
   PRIMARY KEY (id),
   UNIQUE (company_id, id),
   UNIQUE (company_id, employee_code),
@@ -48,7 +48,7 @@ CREATE TABLE payroll_contracts (
   end_date TEXT,
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('draft','active','expired','terminated')),
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, id, employee_id),
   UNIQUE (company_id, contract_no),
@@ -73,8 +73,8 @@ CREATE TABLE payroll_salary_versions (
   approval_status TEXT NOT NULL DEFAULT 'draft'
     CHECK (approval_status IN ('draft','approved','rejected')),
   approved_by TEXT,
-  approved_at INTEGER,
-  created_at INTEGER NOT NULL,
+  approved_at TEXT,
+  created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, employee_id, version_no),
   FOREIGN KEY (company_id, employee_id)
@@ -100,7 +100,7 @@ CREATE TABLE payroll_periods (
   end_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open'
     CHECK (status IN ('open','attendance_locked','payroll_review','closed')),
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, year, month),
   CHECK (end_date >= start_date)
@@ -122,8 +122,8 @@ CREATE TABLE payroll_attendance (
   source_ref TEXT,
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft','validated','approved','locked')),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, period_id, employee_id),
   FOREIGN KEY (company_id, period_id)
@@ -150,8 +150,8 @@ CREATE TABLE payroll_runs (
   idempotency_key TEXT NOT NULL,
   input_hash TEXT NOT NULL,
   created_by TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  finalized_at INTEGER,
+  created_at TEXT NOT NULL,
+  finalized_at TEXT,
   UNIQUE (company_id, id),
   UNIQUE (company_id, period_id, run_no),
   UNIQUE (company_id, period_id, idempotency_key),
@@ -176,7 +176,7 @@ CREATE TABLE payroll_run_legal_table_versions (
   source_document_hash TEXT NOT NULL,
   data_hash TEXT NOT NULL,
   version_snapshot_json TEXT NOT NULL CHECK (json_valid(version_snapshot_json)),
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, run_id, domain),
   FOREIGN KEY (company_id, run_id)
@@ -198,7 +198,7 @@ CREATE TABLE payroll_run_employees (
   deductions_irr INTEGER NOT NULL DEFAULT 0 CHECK (deductions_irr >= 0),
   net_irr INTEGER NOT NULL CHECK (net_irr >= 0),
   snapshot_json TEXT NOT NULL CHECK (json_valid(snapshot_json)),
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
   UNIQUE (company_id, run_id, employee_id),
   FOREIGN KEY (company_id, run_id)
@@ -219,7 +219,7 @@ CREATE TABLE payroll_run_items (
   taxable_base_irr INTEGER NOT NULL DEFAULT 0 CHECK (taxable_base_irr >= 0),
   insurable_base_irr INTEGER NOT NULL DEFAULT 0 CHECK (insurable_base_irr >= 0),
   calculation_trace_json TEXT NOT NULL CHECK (json_valid(calculation_trace_json)),
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   FOREIGN KEY (company_id, run_employee_id)
     REFERENCES payroll_run_employees(company_id, id)
 );
@@ -234,7 +234,7 @@ CREATE TABLE payroll_approvals (
   action TEXT NOT NULL CHECK (action IN ('submit','approve','reject','finalize','cancel')),
   actor_id TEXT NOT NULL,
   comment TEXT,
-  created_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
   FOREIGN KEY (company_id, run_id)
     REFERENCES payroll_runs(company_id, id)
 );
@@ -251,7 +251,7 @@ CREATE TABLE payroll_audit_logs (
   action TEXT NOT NULL,
   before_json TEXT CHECK (before_json IS NULL OR json_valid(before_json)),
   after_json TEXT CHECK (after_json IS NULL OR json_valid(after_json)),
-  created_at INTEGER NOT NULL
+  created_at TEXT NOT NULL
 );
 CREATE INDEX idx_payroll_audit_entity
   ON payroll_audit_logs(company_id, entity_type, entity_id, created_at);
@@ -275,6 +275,11 @@ CREATE INDEX idx_payroll_audit_entity
 
 8. **snapshot چنددامنه‌ای قوانین:** هر run برای هر domain موردنیاز دقیقاً یک ردیف در `payroll_run_legal_table_versions` نگه می‌دارد؛ انتخاب نسخه بر اساس تاریخ کسب‌وکار انجام و شناسه، hash منبع/داده و snapshot آن ثبت می‌شود. اتصال FK به جدول نسخه قانونی پس از طراحی و تثبیت آن جدول افزوده شود.
 9. **کامل‌بودن دامنه‌ها:** پیش از finalize باید مجموعه domainهای الزامی run با ردیف‌های snapshot تطبیق داده شود؛ خالی‌بودن یا تکرار/ابهام domain باید محاسبه را متوقف کند.
+
+
+## 3-c) یکسان‌سازی نوع زمان رخداد با قرارداد پایه
+
+در تمام ستون‌های زمان رخداد این پیش‌نویس، از جمله `created_at`، `updated_at`، `approved_at` و `finalized_at`، نوع `TEXT` با قالب canonical ISO-8601 UTC و پسوند `Z` استفاده می‌شود؛ نمونه: `2026-12-12T09:30:00.000Z`. مقدار Unix milliseconds در این ستون‌ها مجاز نیست. تاریخ‌های کسب‌وکار مانند `start_date` و `effective_from` همچنان `YYYY-MM-DD` هستند و نباید با زمان رخداد ادغام شوند. این اصلاح با `FOUNDATION_DATA_CONTRACT_FA.md` هم‌راستا است.
 
 ## 4) موارد باز پیش از تبدیل به Migration
 
