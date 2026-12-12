@@ -148,6 +148,7 @@ CREATE TABLE payroll_runs (
   deductions_total_irr INTEGER NOT NULL DEFAULT 0 CHECK (deductions_total_irr >= 0),
   net_total_irr INTEGER NOT NULL DEFAULT 0 CHECK (net_total_irr >= 0),
   idempotency_key TEXT NOT NULL,
+  input_hash TEXT NOT NULL,
   created_by TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   finalized_at INTEGER,
