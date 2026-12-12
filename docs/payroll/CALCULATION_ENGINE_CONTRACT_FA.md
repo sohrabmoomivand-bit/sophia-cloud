@@ -102,7 +102,7 @@
 برای هر قلم، trace ساختاریافته باید شامل این اطلاعات باشد:
 - ورودی‌ها و شناسه snapshotهای مرجع.
 - formulaKey و engineVersion.
-- legalTableVersion و rule version.
+- مجموعه `legalTableSnapshots[]` شامل snapshotId، domain، jurisdiction، legalTableVersionId، effectiveOn و hashهای منبع/داده؛ به‌علاوه rule version مربوط به قلم.
 - پایه، نرخ/صورت و مخرج، سقف/کف اعمال‌شده.
 - عملیات عددی و نقاط گردکردن.
 - مقدار نهایی ریالی و توضیح قابل فهم.
@@ -112,7 +112,7 @@ Trace نباید اطلاعات حساس غیرضروری مثل شماره مل
 
 ## 9) Idempotency، lifecycle و اصلاح
 
-- Idempotency-Key به همراه hash ورودی canonical برای ایجاد run استفاده شود.
+- Idempotency-Key به همراه hash ورودی canonical برای ایجاد run استفاده شود؛ hash محاسبه‌شده در `payroll_runs.input_hash` ذخیره و در retry با hash ورودی مقایسه شود.
 - تکرار همان کلید و همان hash، همان run/result را برگرداند.
 - تکرار همان کلید با hash متفاوت، conflict باشد.
 - run در وضعیت draft قابل بازبینی است؛ submitted/approved/finalized طبق state machine و مجوزهای مستقل تغییر می‌کند.
