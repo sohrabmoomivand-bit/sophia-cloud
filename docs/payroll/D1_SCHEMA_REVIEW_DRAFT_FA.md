@@ -7,7 +7,7 @@
 ## 1) تصمیم‌های قطعی این پیش‌نویس
 
 - سازگاری با SQLite در Cloudflare D1؛ از `CREATE INDEX CONCURRENTLY`، نوع‌های اختصاصی PostgreSQL، `INCLUDE` و قابلیت‌های اختصاصی PostgreSQL استفاده نشود.
-- کلیدهای شناسه `TEXT`؛ زمان ثبت رویداد `INTEGER` به‌صورت Unix milliseconds؛ تاریخ‌های مؤثر `TEXT` با قالب `YYYY-MM-DD`.
+- کلیدهای شناسه `TEXT`؛ زمان ثبت رویداد `TEXT` با قالب ISO-8601 UTC و پسوند `Z`؛ تاریخ‌های مؤثر `TEXT` با قالب `YYYY-MM-DD`.
 - همه مبالغ به ریال و از نوع `INTEGER`؛ مدت کارکرد به دقیقه صحیح.
 - هر جدول tenant-owned دارای `company_id` است. کلیدهای خارجی داخلی به‌صورت مرکب از `company_id` و شناسه رکورد تعریف می‌شوند.
 - `CHECK` برای مقادیر غیرمنفی و وضعیت‌ها؛ `UNIQUE` برای جلوگیری از تکرار کلیدهای کسب‌وکاری.
@@ -94,15 +94,16 @@ CREATE INDEX idx_payroll_salary_effective
 CREATE TABLE payroll_periods (
   id TEXT NOT NULL PRIMARY KEY,
   company_id TEXT NOT NULL,
-  year INTEGER NOT NULL CHECK (year BETWEEN 1300 AND 1600),
-  month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  calendar_system TEXT NOT NULL DEFAULT 'jalali' CHECK (calendar_system = 'jalali'),
+  jalali_year INTEGER NOT NULL CHECK (jalali_year BETWEEN 1300 AND 1600),
+  jalali_month INTEGER NOT NULL CHECK (jalali_month BETWEEN 1 AND 12),
   start_date TEXT NOT NULL,
   end_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open'
     CHECK (status IN ('open','attendance_locked','payroll_review','closed')),
   created_at TEXT NOT NULL,
   UNIQUE (company_id, id),
-  UNIQUE (company_id, year, month),
+  UNIQUE (company_id, calendar_system, jalali_year, jalali_month),
   CHECK (end_date >= start_date)
 );
 
@@ -280,6 +281,13 @@ CREATE INDEX idx_payroll_audit_entity
 ## 3-c) یکسان‌سازی نوع زمان رخداد با قرارداد پایه
 
 در تمام ستون‌های زمان رخداد این پیش‌نویس، از جمله `created_at`، `updated_at`، `approved_at` و `finalized_at`، نوع `TEXT` با قالب canonical ISO-8601 UTC و پسوند `Z` استفاده می‌شود؛ نمونه: `2026-12-12T09:30:00.000Z`. مقدار Unix milliseconds در این ستون‌ها مجاز نیست. تاریخ‌های کسب‌وکار مانند `start_date` و `effective_from` همچنان `YYYY-MM-DD` هستند و نباید با زمان رخداد ادغام شوند. این اصلاح با `FOUNDATION_DATA_CONTRACT_FA.md` هم‌راستا است.
+
+
+## 3-d) قرارداد صریح تقویم دوره حقوق
+
+در جدول `payroll_periods`، `jalali_year` و `jalali_month` کلید تقویمی دوره هستند و هر دو به تقویم جلالی اشاره می‌کنند؛ مقدار `calendar_system` در نسخه فعلی فقط `jalali` است. قید یکتا باید بر اساس شرکت، تقویم، سال و ماه شمسی باشد. ستون‌های `start_date` و `end_date` تاریخ میلادی canonical با قالب `YYYY-MM-DD` و شامل ابتدا و انتهای دوره‌اند؛ این دو ستون باید توسط سرویس از سال/ماه شمسی محاسبه و با کنترل سازگاری ثبت شوند، نه اینکه کلاینت بتواند ترکیب متناقضی از سال/ماه و بازه تاریخ ارسال کند.
+
+برای هر دوره ماهانه، `start_date` برابر روز اول ماه شمسی تبدیل‌شده به تاریخ میلادی و `end_date` برابر آخرین روز همان ماه شمسی تبدیل‌شده به تاریخ میلادی است. طول اسفند باید از الگوریتم معتبر تقویم جلالی و نسخه ثابت/آزموده‌شده آن به دست آید؛ از فرض ثابت ۲۹ یا ۳۰ روز خودداری شود. تاریخ‌های مؤثر و کارکرد همچنان به شکل تاریخ میلادی ذخیره می‌شوند، اما UI و API دوره، سال و ماه شمسی را صریحاً اعلام می‌کنند.
 
 ## 4) موارد باز پیش از تبدیل به Migration
 
