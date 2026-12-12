@@ -87,7 +87,7 @@ POST employee حداقل employeeCode، firstName، lastName و employmentDate �
 
 Idempotency باید بر اساس company scope معتبر، period، فهرست canonical کارکنان، تنظیمات محاسبه و hash کامل Calculation Input Snapshot انجام شود. تکرار کلید با hash یکسان همان run را برمی‌گرداند؛ همان کلید با hash متفاوت باید `IDEMPOTENCY_CONFLICT` بدهد. ترتیب متفاوت شناسه کارکنان یا domainها نباید hash متفاوت تولید کند.
 
-خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr، `legalTableSnapshots[]` (domain، jurisdiction، versionId، effectiveOn، sourceDocumentHash، dataHash) و postingEnabled=false است. hashها و شناسه‌ها برای trace هستند و جایگزین کنترل دسترسی به سند منبع نمی‌شوند.
+خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr، `legalTableSnapshots[]` (snapshotId، domain، jurisdiction، versionId، effectiveOn، sourceDocumentHash، dataHash، versionSnapshot) و postingEnabled=false است. hashها و شناسه‌ها برای trace هستند و جایگزین کنترل دسترسی به سند منبع نمی‌شوند.
 
 ## فیش، پرداخت و حسابداری
 - GET /runs/{runId}/slips
