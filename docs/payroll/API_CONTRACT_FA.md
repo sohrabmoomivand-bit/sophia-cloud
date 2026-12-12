@@ -74,13 +74,20 @@ POST employee حداقل employeeCode، firstName، lastName و employmentDate �
 درخواست ساخت run:
 {
   "employeeIds": [],
-  "legalTableVersionIds": [],
   "recalculateFromSource": false
 }
 
-ساخت run باید Idempotency-Key داشته باشد. سرور باید برای هر domain موردنیاز، نسخه published معتبر را بر اساس تاریخ دوره انتخاب و در snapshot ثبت کند؛ کلاینت نباید بتواند با ارسال شناسه دلخواه، نسخه نامعتبر یا منقضی را تحمیل کند. اگر قرارداد API اجازه ارسال version ID را حفظ کند، سرور باید آن را با domain، وضعیت انتشار و بازه اعتبار تطبیق دهد.
+هدر اجباری: `Idempotency-Key`.
 
-خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr و postingEnabled=false است.
+کلاینت نسخه قانونی یا فهرست domainهای لازم را تعیین نمی‌کند. سرور باید domainهای الزامی را از نسخه‌بندی‌شده item rules و ترکیب اقلام/محاسبات دوره استخراج کند؛ سپس برای هر domain دقیقاً یک نسخه `published` با jurisdiction و `effectiveOn` منطبق با تاریخ کسب‌وکار انتخاب کند. انتخاب ضمنی «آخرین نسخه» ممنوع است. نبود نسخه، چند نسخه هم‌پوشان، domain تکراری یا snapshot ناقص باید با خطای مشخص رد شود و هیچ run ناقصی ساخته نشود.
+
+اگر برای سازگاری نسخه‌ای از API هنوز `legalTableVersionIds` دریافت می‌شود، این فیلد صرفاً hint غیرقابل‌اعتماد است: سرور باید هر شناسه را به domain، jurisdiction، وضعیت انتشار، بازه اعتبار و hashهای منبع/داده resolve و اعتبارسنجی کند؛ عدم تطابق باید `LEGAL_TABLE_VERSION_MISMATCH` برگرداند. این فیلد نباید امکان دورزدن انتخاب سرور را فراهم کند.
+
+سرور باید برای هر domain انتخاب‌شده یک snapshot تغییرناپذیر با `legalTableVersionId`، `effectiveOn`، `sourceDocumentHash`، `dataHash` و شناسه snapshot ثبت کند. پیش از finalize، برابری مجموعه domainهای موردنیاز و snapshotهای ثبت‌شده اجباری است.
+
+Idempotency باید بر اساس company scope معتبر، period، فهرست canonical کارکنان، تنظیمات محاسبه و hash کامل Calculation Input Snapshot انجام شود. تکرار کلید با hash یکسان همان run را برمی‌گرداند؛ همان کلید با hash متفاوت باید `IDEMPOTENCY_CONFLICT` بدهد. ترتیب متفاوت شناسه کارکنان یا domainها نباید hash متفاوت تولید کند.
+
+خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr، `legalTableSnapshots[]` (domain، jurisdiction، versionId، effectiveOn، sourceDocumentHash، dataHash) و postingEnabled=false است. hashها و شناسه‌ها برای trace هستند و جایگزین کنترل دسترسی به سند منبع نمی‌شوند.
 
 ## فیش، پرداخت و حسابداری
 - GET /runs/{runId}/slips
