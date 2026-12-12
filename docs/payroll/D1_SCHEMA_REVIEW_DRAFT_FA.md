@@ -141,7 +141,6 @@ CREATE TABLE payroll_runs (
   period_id TEXT NOT NULL,
   run_no INTEGER NOT NULL CHECK (run_no > 0),
   engine_version TEXT NOT NULL,
-  legal_table_version_id TEXT,
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft','submitted','approved','rejected','finalized','cancelled')),
   currency TEXT NOT NULL DEFAULT 'IRR' CHECK (currency = 'IRR'),
@@ -162,6 +161,28 @@ CREATE TABLE payroll_runs (
     OR status <> 'finalized'
   )
 );
+
+-- 06-a. snapshot نسخه‌های قانونی؛ هر run می‌تواند چند domain مستقل داشته باشد
+-- شناسه نسخه‌ها تا زمان اتصال به schema نهایی legal tables به‌صورت opaque نگهداری می‌شوند.
+CREATE TABLE payroll_run_legal_table_versions (
+  id TEXT NOT NULL PRIMARY KEY,
+  company_id TEXT NOT NULL,
+  run_id TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  jurisdiction TEXT NOT NULL DEFAULT 'IR',
+  legal_table_version_id TEXT NOT NULL,
+  effective_on TEXT NOT NULL,
+  source_document_hash TEXT NOT NULL,
+  data_hash TEXT NOT NULL,
+  version_snapshot_json TEXT NOT NULL CHECK (json_valid(version_snapshot_json)),
+  created_at INTEGER NOT NULL,
+  UNIQUE (company_id, id),
+  UNIQUE (company_id, run_id, domain),
+  FOREIGN KEY (company_id, run_id)
+    REFERENCES payroll_runs(company_id, id)
+);
+CREATE INDEX idx_payroll_run_legal_versions_parent
+  ON payroll_run_legal_table_versions(company_id, run_id);
 
 -- 07. خروجی هر کارمند در یک run؛ snapshot برای بازتولیدپذیری
 CREATE TABLE payroll_run_employees (
@@ -244,6 +265,11 @@ CREATE INDEX idx_payroll_audit_entity
 5. **قواعد قانونی:** جدول مالیات، بیمه و مزایا باید جداگانه versioned شود و هر نسخه دارای منبع رسمی، تاریخ انتشار و بازه اعتبار باشد. این سند هیچ نرخ قانونی را تعیین نمی‌کند.
 6. **تراکنش D1:** مسیرهای finalize، import commit و accounting draft باید atomic و idempotent باشند؛ در صورت استفاده از batch، ترتیب و rollback واقعی در تست D1 بررسی شود.
 7. **JSON1:** استفاده از `json_valid` باید با قابلیت‌های SQLite runtime در D1 تست شود؛ اگر در محیط هدف در دسترس نبود، validation در Worker و constraint جایگزین انتخاب شود.
+
+## 3-a) الزامات snapshot قوانین در run
+
+8. **snapshot چنددامنه‌ای قوانین:** هر run برای هر domain موردنیاز دقیقاً یک ردیف در `payroll_run_legal_table_versions` نگه می‌دارد؛ انتخاب نسخه بر اساس تاریخ کسب‌وکار انجام و شناسه، hash منبع/داده و snapshot آن ثبت می‌شود. اتصال FK به جدول نسخه قانونی پس از طراحی و تثبیت آن جدول افزوده شود.
+9. **کامل‌بودن دامنه‌ها:** پیش از finalize باید مجموعه domainهای الزامی run با ردیف‌های snapshot تطبیق داده شود؛ خالی‌بودن یا تکرار/ابهام domain باید محاسبه را متوقف کند.
 
 ## 4) موارد باز پیش از تبدیل به Migration
 
