@@ -30,15 +30,24 @@ Currency: IRR
 
 POST employee حداقل employeeCode، firstName، lastName و employmentDate می‌گیرد. nationalId و شماره بیمه محرمانه‌اند و در پاسخ فقط برای نقش مجاز نمایش داده شوند.
 
-## عوامل و جداول قانونی
+## عوامل و جداول قانونی — چرخه عمر کامل
 - GET /item-types
 - POST /item-types
 - POST /item-types/{itemTypeId}/rules
-- GET /legal-tables?taxYear=...
-- POST /legal-tables (فقط نقش مدیر قانونی/سیستم)
+- GET /legal-tables?domain=...&effectiveOn=YYYY-MM-DD
+- GET /legal-tables/{versionId}
+- POST /legal-tables (ایجاد draft؛ همراه domain، jurisdiction و بازه اعتبار)
+- POST /legal-tables/{versionId}/source (ثبت metadata و بارگذاری/ارجاع فایل مرجع خصوصی)
+- POST /legal-tables/{versionId}/validate
+- GET /legal-tables/{versionId}/diff?againstVersionId=...
+- POST /legal-tables/{versionId}/submit-review
+- POST /legal-tables/{versionId}/approve
 - POST /legal-tables/{versionId}/publish
+- POST /legal-tables/{versionId}/withdraw
 
-نسخه منتشرشده جدول قانونی immutable است. انتشار نسخه جدید نباید نتایج دوره‌های بسته‌شده را تغییر دهد.
+ایجاد نسخه، بارگذاری منبع، اعتبارسنجی، بازبینی، تأیید و انتشار عملیات جدا هستند. draft و reviewed برای محاسبه قابل انتخاب نیستند. انتشار فقط پس از تکمیل provenance، اعتبارسنجی، آزمون‌های مرزی و مجوزهای لازم مجاز است. اگر سیاست تأیید دوم فعال باشد، ایجادکننده نمی‌تواند نسخه خود را تأیید نهایی کند.
+
+انتخاب جدول در محاسبه باید با domain و تاریخ کسب‌وکار انجام شود؛ API نباید «آخرین نسخه» را به‌صورت ضمنی انتخاب کند. نبود نسخه published منطبق یا وجود چند نسخه مبهم باید خطای صریح ایجاد کند. نسخه published immutable است؛ اصلاح با نسخه جدید و withdrawal با دلیل و audit انجام می‌شود.
 
 ## دوره و کارکرد
 - GET /periods
@@ -65,11 +74,13 @@ POST employee حداقل employeeCode، firstName، lastName و employmentDate �
 درخواست ساخت run:
 {
   "employeeIds": [],
-  "legalTableVersionId": "version-id",
+  "legalTableVersionIds": [],
   "recalculateFromSource": false
 }
 
-ساخت run باید Idempotency-Key داشته باشد. خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr و postingEnabled=false است.
+ساخت run باید Idempotency-Key داشته باشد. سرور باید برای هر domain موردنیاز، نسخه published معتبر را بر اساس تاریخ دوره انتخاب و در snapshot ثبت کند؛ کلاینت نباید بتواند با ارسال شناسه دلخواه، نسخه نامعتبر یا منقضی را تحمیل کند. اگر قرارداد API اجازه ارسال version ID را حفظ کند، سرور باید آن را با domain، وضعیت انتشار و بازه اعتبار تطبیق دهد.
+
+خروجی پیش‌نویس شامل runId، status=draft، currency=IRR، employeeCount، grossTotalIrr، deductionsTotalIrr، netTotalIrr و postingEnabled=false است.
 
 ## فیش، پرداخت و حسابداری
 - GET /runs/{runId}/slips
@@ -102,4 +113,8 @@ Adapterها قرارداد داخلی یکسان داشته باشند:
 - محدودیت اندازه فایل، نوع MIME، بررسی ساختار و محافظت در برابر فایل مخرب.
 - پاسخ‌ها شامل requestId و خطاهای قابل پیگیری باشند.
 - هر endpoint تغییر‌دهنده، مجوز دقیق و audit trail داشته باشد.
+- تمام عملیات تغییر وضعیت و بارگذاری دارای Idempotency-Key یا شناسه فرمان قابل تکرار ایمن باشند.
 - API قرارداد پیشنهادی است و باید با router، envelope و الگوی auth فعلی Sophia همسان شود.
+
+## تطبیق‌های لازم با Schema Draft
+این قرارداد کامل‌تر از DDL پیش‌نویس فعلی است. پیش از Migration باید جداول/مدل‌های مفقود برای legal table sets و versions، source provenance، legal brackets/rows، item types/rules، attendance imports و import rows، slips، payments و accounting links طراحی شوند. هیچ route در این سند به‌معنای وجود جدول یا endpoint اجرایی نیست.
