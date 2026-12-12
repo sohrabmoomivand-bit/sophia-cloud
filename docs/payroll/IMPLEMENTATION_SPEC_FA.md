@@ -13,7 +13,7 @@
 1. شناسه رکوردها TEXT؛ زمان‌ها ISO-8601 UTC؛ تاریخ‌های کاری به صورت YYYY-MM-DD.
 2. همه جداول tenant-owned دارای company_id و قیدهای مرکب برای جلوگیری از ارجاع بین شرکت‌ها باشند.
 3. قرارداد و حکم حقوق دارای effective_from و effective_to؛ هم‌پوشانی بازه‌های معتبر برای یک کارمند/نوع حکم ممنوع.
-4. جداول قانونی immutable و versioned باشند؛ هر run نسخه دقیق جدول و موتور محاسبه را snapshot کند.
+4. جداول قانونی immutable و versioned باشند؛ هر run نسخه دقیق هر domain قانونی موردنیاز و موتور محاسبه را snapshot کند.
 5. داده خام import از attendance نهایی جدا باشد؛ commit ورودی فقط پس از validate و تأیید کاربر.
 6. run نهایی‌شده غیرقابل ویرایش باشد؛ اصلاح با run تعدیلی جدید و audit trail.
 7. کلید idempotency برای محاسبه، import commit، پرداخت و تولید سند حسابداری الزامی است.
@@ -34,7 +34,8 @@
 | payroll_attendance_imports | id, company_id, period_id, source_type, file_name, checksum, status, created_by, committed_at |
 | payroll_attendance_import_rows | id, company_id, import_id, row_number, external_employee_code, raw_payload_json, validation_status, error_json |
 | payroll_attendance | id, company_id, period_id, employee_id, work_minutes, overtime_minutes, night_minutes, holiday_minutes, leave_minutes, absence_minutes, source_type, source_ref, status |
-| payroll_runs | id, company_id, period_id, run_no, engine_version, legal_table_version_id, status, totals_irr, idempotency_key, created_by, finalized_at |
+| payroll_runs | id, company_id, period_id, run_no, engine_version, status, input_hash, totals_irr, idempotency_key, created_by, finalized_at |
+| payroll_run_legal_table_versions | id, company_id, run_id, domain, jurisdiction, legal_table_version_id, effective_on, source_document_hash, data_hash, version_snapshot_json |
 | payroll_run_employees | id, company_id, run_id, employee_id, gross_irr, employee_insurance_irr, employer_insurance_irr, tax_irr, deductions_irr, net_irr, snapshot_json |
 | payroll_run_items | id, company_id, run_employee_id, item_type_code, quantity_scaled, rate_scaled, amount_irr, taxable_base_irr, insurable_base_irr, calculation_trace_json |
 | payroll_slips | id, company_id, run_employee_id, slip_no, issued_at |
@@ -43,7 +44,9 @@
 | payroll_accounting_links | id, company_id, run_id, journal_id, status, created_at |
 | payroll_audit_logs | id, company_id, actor_id, entity_type, entity_id, action, before_json, after_json, created_at |
 
-این فهرست منطقی است؛ پیش از Migration باید با مدل حساب‌ها، اشخاص، اسناد و نقش‌های موجود Sophia تطبیق داده شود. از ساخت جدول موازی برای دفتر کل یا پرداخت خودداری شود.
+payroll_runs نباید یک legal_table_version_id منفرد داشته باشد؛ هر run می‌تواند به چند domain قانونی وابسته باشد. نسخه‌های انتخاب‌شده باید در payroll_run_legal_table_versions به‌ازای هر domain ثبت شوند و snapshot هر نسخه همراه hash منبع و داده حفظ شود. قید یکتای پیشنهادی برای این رابطه (company_id, run_id, domain) است و ارجاع به run باید با FK مرکب tenant-scoped انجام شود.
+
+این فهرست منطقی است؛ پیش از Migration باید با مدل حساب‌ها، اشخاص، اسناد و نقش‌های موجود Sophia تطبیق داده شود. از ساخت جدول موازی برای دفتر کل یا پرداخت خودداری شود. فیلدهای این جدول‌ها هنوز طرح مفهومی‌اند و باید با DDL نهایی و قراردادهای موجود تطبیق داده شوند.
 
 ## قواعد محاسبات
 - محاسبه ناخالص از اجزای حکم و کارکرد تأییدشده تشکیل شود.
